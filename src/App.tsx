@@ -1,12 +1,18 @@
-import React from 'react';
-import { Droplets, Play, Pause, RotateCcw } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Droplets } from 'lucide-react';
 import { SENSOR_ORDER } from './demo/config';
 import { useDemoSimulation } from './demo/useDemoSimulation';
 import { SensorCard } from './components/SensorCard';
 import { LiveSensorChart } from './components/LiveSensorChart';
 
 export const App: React.FC = () => {
-  const { state, start, pause, resume, restart } = useDemoSimulation();
+  const { state, start } = useDemoSimulation();
+
+  // Presentation mode: automatically start from dirty water on page load.
+  // Safe under React StrictMode because the state machine ignores duplicate START.
+  useEffect(() => {
+    start();
+  }, [start]);
 
   const overallTone =
     state.phase === 'CLEAN_WATER'
@@ -16,33 +22,20 @@ export const App: React.FC = () => {
         : 'dirty';
 
   const statusText =
-    state.isPaused
-      ? 'PAUSED'
-      : state.phase === 'CLEAN_WATER'
-        ? 'GOOD WATER QUALITY'
-        : state.phase === 'TRANSITIONING'
-          ? 'IMPROVING'
-          : 'POOR WATER QUALITY';
-
-  const handleStart = () => {
-    if (state.phase === 'IDLE') {
-      start();
-    } else if (state.isPaused) {
-      resume();
-    }
-  };
-
-  const canStart = state.phase === 'IDLE' || state.isPaused;
-  const canPause = state.phase !== 'IDLE' && !state.isPaused;
+    state.phase === 'CLEAN_WATER'
+      ? 'GOOD WATER QUALITY'
+      : state.phase === 'TRANSITIONING'
+        ? 'IMPROVING'
+        : 'POOR WATER QUALITY';
 
   return (
-    <div className={`shell tone-${overallTone} ${state.isPaused ? 'is-paused' : ''}`}>
+    <div className={`shell tone-${overallTone}`}>
       <div className="bg-grid" aria-hidden="true" />
       <div className="bg-orb orb-a" aria-hidden="true" />
       <div className="bg-orb orb-b" aria-hidden="true" />
 
       <main className="dashboard">
-        {/* Minimal Futuristic Header + Controls */}
+        {/* Minimal Futuristic Header (Presentation Mode: no control buttons) */}
         <header className="minimal-header">
           <div className="brand">
             <div className="brand-icon" aria-hidden="true">
@@ -55,35 +48,6 @@ export const App: React.FC = () => {
                 {statusText}
               </span>
             </div>
-          </div>
-
-          <div className="controls-bar" role="group" aria-label="Simulation controls">
-            <button
-              type="button"
-              className="ctrl-btn ctrl-start"
-              onClick={handleStart}
-              disabled={!canStart}
-            >
-              <Play size={14} fill="currentColor" />
-              START
-            </button>
-            <button
-              type="button"
-              className="ctrl-btn ctrl-pause"
-              onClick={pause}
-              disabled={!canPause}
-            >
-              <Pause size={14} fill="currentColor" />
-              PAUSE
-            </button>
-            <button
-              type="button"
-              className="ctrl-btn ctrl-restart"
-              onClick={restart}
-            >
-              <RotateCcw size={14} />
-              RESTART
-            </button>
           </div>
         </header>
 
@@ -114,9 +78,9 @@ export const App: React.FC = () => {
           ))}
         </section>
 
-        {/* Small Unobtrusive Demo-Mode Disclosure */}
+        {/* Subtle Simulated Data Disclosure */}
         <footer className="demo-disclosure">
-          Demo Mode · Simulated data
+          Presentation Mode · SIMULATED DATA
         </footer>
       </main>
     </div>
