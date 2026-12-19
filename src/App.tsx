@@ -1,134 +1,122 @@
-import React, { useEffect } from 'react';
-import { SENSOR_ORDER, STAGE_PRESENTATION } from './demo/config';
+import React from 'react';
+import { Droplets, Play, Pause, RotateCcw } from 'lucide-react';
+import { SENSOR_ORDER } from './demo/config';
 import { useDemoSimulation } from './demo/useDemoSimulation';
-import { TopBar } from './components/TopBar';
-import { DemoControls } from './components/DemoControls';
 import { SensorCard } from './components/SensorCard';
-import { WaterTankVisual } from './components/WaterTankVisual';
 import { LiveSensorChart } from './components/LiveSensorChart';
-import { CompletionSummary } from './components/CompletionSummary';
 
 export const App: React.FC = () => {
   const { state, start, pause, resume, restart } = useDemoSimulation();
-  const stageInfo = STAGE_PRESENTATION[state.phase];
 
-  // Helpful presenter keyboard shortcuts: Space = Pause/Resume, R = Restart.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'BUTTON' ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
-      if (event.code === 'Space' && state.phase !== 'IDLE') {
-        event.preventDefault();
-        if (state.isPaused) {
-          resume();
-        } else {
-          pause();
-        }
-      } else if (event.key.toLowerCase() === 'r' && state.phase !== 'IDLE') {
-        restart();
-      }
-    };
+  const overallTone =
+    state.phase === 'CLEAN_WATER'
+      ? 'clean'
+      : state.phase === 'TRANSITIONING'
+        ? 'improving'
+        : 'dirty';
 
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state.phase, state.isPaused, pause, resume, restart]);
+  const statusText =
+    state.isPaused
+      ? 'PAUSED'
+      : state.phase === 'CLEAN_WATER'
+        ? 'GOOD WATER QUALITY'
+        : state.phase === 'TRANSITIONING'
+          ? 'IMPROVING'
+          : 'POOR WATER QUALITY';
+
+  const handleStart = () => {
+    if (state.phase === 'IDLE') {
+      start();
+    } else if (state.isPaused) {
+      resume();
+    }
+  };
+
+  const canStart = state.phase === 'IDLE' || state.isPaused;
+  const canPause = state.phase !== 'IDLE' && !state.isPaused;
 
   return (
-    <div className={`app-shell tone-${stageInfo.tone}`}>
-      <div className="ambient-glow" aria-hidden="true" />
-      <main className="container">
-        <TopBar
-          phase={state.phase}
-          isPaused={state.isPaused}
-          elapsedMs={state.elapsedMs}
-        />
+    <div className={`shell tone-${overallTone} ${state.isPaused ? 'is-paused' : ''}`}>
+      <div className="bg-grid" aria-hidden="true" />
+      <div className="bg-orb orb-a" aria-hidden="true" />
+      <div className="bg-orb orb-b" aria-hidden="true" />
 
-        <DemoControls
-          phase={state.phase}
-          isPaused={state.isPaused}
-          elapsedMs={state.elapsedMs}
-          onStart={start}
-          onPause={pause}
-          onResume={resume}
-          onRestart={restart}
-        />
+      <main className="dashboard">
+        {/* Minimal Futuristic Header + Controls */}
+        <header className="minimal-header">
+          <div className="brand">
+            <div className="brand-icon" aria-hidden="true">
+              <Droplets size={20} strokeWidth={2.2} />
+            </div>
+            <div className="brand-text">
+              <span className="brand-name">JALRAKSHA</span>
+              <span className={`overall-status tone-${overallTone}`}>
+                <i className="status-dot" aria-hidden="true" />
+                {statusText}
+              </span>
+            </div>
+          </div>
 
-        {state.phase === 'CLEAN_WATER' && (
-          <CompletionSummary
-            currentReading={state.currentReading}
-            onRestart={restart}
-          />
-        )}
+          <div className="controls-bar" role="group" aria-label="Simulation controls">
+            <button
+              type="button"
+              className="ctrl-btn ctrl-start"
+              onClick={handleStart}
+              disabled={!canStart}
+            >
+              <Play size={14} fill="currentColor" />
+              START
+            </button>
+            <button
+              type="button"
+              className="ctrl-btn ctrl-pause"
+              onClick={pause}
+              disabled={!canPause}
+            >
+              <Pause size={14} fill="currentColor" />
+              PAUSE
+            </button>
+            <button
+              type="button"
+              className="ctrl-btn ctrl-restart"
+              onClick={restart}
+            >
+              <RotateCcw size={14} />
+              RESTART
+            </button>
+          </div>
+        </header>
 
-        {/* Primary 4 Sensor Readout Cards */}
-        <section className="sensor-grid" aria-label="Live simulated sensor readings">
+        {/* Four Prominent Glassmorphism Sensor Cards */}
+        <section className="cards-grid" aria-label="Water quality sensor readings">
           {SENSOR_ORDER.map((key) => (
             <SensorCard
-              key={key}
+              key={`${key}-card-${state.runId}`}
               sensorKey={key}
               reading={state.currentReading}
+              history={state.history}
+              phase={state.phase}
+              isPaused={state.isPaused}
+            />
+          ))}
+        </section>
+
+        {/* Four Continuous Live Sensor Graphs */}
+        <section className="graphs-grid" aria-label="Live sensor trend graphs">
+          {SENSOR_ORDER.map((key) => (
+            <LiveSensorChart
+              key={`${key}-chart-${state.runId}`}
+              sensorKey={key}
+              history={state.history}
+              currentReading={state.currentReading}
               phase={state.phase}
             />
           ))}
         </section>
 
-        {/* Water Quality Tank Visualization + Live Sensor Graphs */}
-        <WaterTankVisual
-          phase={state.phase}
-          isPaused={state.isPaused}
-          elapsedMs={state.elapsedMs}
-          reading={state.currentReading}
-        />
-
-        <section className="charts-section" aria-label="Real-time sensor trend graphs">
-          <div className="section-heading-row">
-            <div>
-              <h2 className="section-heading">Real-Time Sensor Trend Graphs</h2>
-              <p className="section-sub">
-                Every plotted point matches the exact generated sensor readings above. Hover any chart to inspect timestamps and values.
-              </p>
-            </div>
-            <span className="legend-row">
-              <span className="legend-item">
-                <i className="dot dirty" /> Dirty (0–5s)
-              </span>
-              <span className="legend-item">
-                <i className="dot improving" /> Transition (5–30s)
-              </span>
-              <span className="legend-item">
-                <i className="dot clean" /> Clean (30s+)
-              </span>
-            </span>
-          </div>
-
-          <div className="charts-grid">
-            {SENSOR_ORDER.map((key) => (
-              <LiveSensorChart
-                key={`${key}-${state.runId}`}
-                sensorKey={key}
-                history={state.history}
-                currentReading={state.currentReading}
-                phase={state.phase}
-              />
-            ))}
-          </div>
-        </section>
-
-        <footer className="app-footer">
-          <span>
-            <strong>JALRAKSHA</strong> · College Project Live Demonstration · Deterministic State-Machine Simulation
-          </span>
-          <span className="footer-note">
-            All readings are clearly labeled <strong>SIMULATED DATA</strong> · Shortcuts: <kbd>Space</kbd> Pause/Resume, <kbd>R</kbd> Restart
-          </span>
+        {/* Small Unobtrusive Demo-Mode Disclosure */}
+        <footer className="demo-disclosure">
+          Demo Mode · Simulated data
         </footer>
       </main>
     </div>
